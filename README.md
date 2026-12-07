@@ -2,6 +2,8 @@
 
 **TradeEdge Lab — Position Sizing, Prop-Firm Drawdown & Strategy Simulator** is a free, mobile-first educational workspace for exploring position size, percentage-based drawdown and randomized strategy outcomes.
 
+**Live demo:** [mmumubashir1-cmd.github.io/tradeedge-lab](https://mmumubashir1-cmd.github.io/tradeedge-lab/)
+
 ## Features
 
 - **Multi-market position sizing:** Forex standard, mini and micro lot denominations; crypto and stock units/shares; and indices/gold contracts with a user-supplied contract multiplier.
