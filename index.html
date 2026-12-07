@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="TradeEdge Lab is a free, client-side position sizing, drawdown and strategy simulation workspace for financial education.">
+  <title>TradeEdge Lab — Position Sizing & Strategy Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#07111f', panel: '#0d1a2b', panel2: '#112238', line: '#20344c',
+            mint: '#69e3bd', sky: '#72b7ff', muted: '#8ca2bb'
+          },
+          boxShadow: { glow: '0 0 35px rgba(105,227,189,.08)' }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { background: #07111f; color: #e8f0f8; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    .mesh { background-image: radial-gradient(circle at 12% 5%, rgba(71,147,204,.15), transparent 28%), radial-gradient(circle at 92% 14%, rgba(105,227,189,.09), transparent 25%), linear-gradient(rgba(255,255,255,.018) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.018) 1px, transparent 1px); background-size: auto, auto, 34px 34px, 34px 34px; }
+    .panel { background: linear-gradient(145deg, rgba(17,34,56,.96), rgba(10,24,41,.96)); border: 1px solid #20344c; box-shadow: 0 16px 45px rgba(0,0,0,.16); }
+    .field { width: 100%; min-height: 44px; border: 1px solid #29415b; border-radius: 12px; background: #081626; color: #edf5fd; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
+    .field:focus { border-color: #69e3bd; box-shadow: 0 0 0 3px rgba(105,227,189,.12); }
+    .field::placeholder { color: #668099; }
+    .field-label { display:block; color:#a8bbcf; font-size:12px; font-weight:650; letter-spacing:.035em; margin-bottom:7px; }
+    .metric { background: rgba(5,16,29,.58); border: 1px solid #213850; border-radius: 14px; padding: 14px; min-width:0; }
+    .metric-value { font-size: clamp(19px, 3vw, 27px); letter-spacing:-.04em; font-weight:750; overflow-wrap:anywhere; }
+    .tab { border:1px solid #29415b; background:#0a1929; color:#9eb2c8; border-radius:11px; padding:10px 12px; font-size:13px; font-weight:650; transition:.15s; }
+    .tab[aria-pressed="true"] { color:#071a1a; border-color:#69e3bd; background:#69e3bd; }
+    .pill { border:1px solid #29415b; border-radius:999px; padding:5px 9px; color:#a9bdd2; font-size:11px; }
+    .eyebrow { color:#69e3bd; text-transform:uppercase; letter-spacing:.16em; font-size:10px; font-weight:800; }
+    .btn-primary { background:#69e3bd; color:#061815; border-radius:12px; padding:12px 16px; font-size:13px; font-weight:800; transition:transform .15s, filter .15s; }
+    .btn-primary:hover { filter:brightness(1.06); transform:translateY(-1px); }
+    .btn-secondary { border:1px solid #34516e; background:#10243a; color:#dce8f4; border-radius:12px; padding:11px 14px; font-size:13px; font-weight:700; }
+    .muted { color:#8ca2bb; }
+    .gridline { stroke:#20344c; stroke-width:1; stroke-dasharray:3 5; }
+    canvas { width:100%; height:270px; display:block; touch-action:pan-y; }
+    .focus-ring:focus-visible { outline:2px solid #69e3bd; outline-offset:3px; }
+    @media (min-width:768px) { canvas { height:340px; } }
+    @media print { body { background:#fff; color:#111; } .panel { box-shadow:none; } }
+  </style>
+</head>
+<body class="mesh min-h-screen">
+  <header class="sticky top-0 z-30 border-b border-line/80 bg-ink/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+      <a href="#top" class="flex items-center gap-3 focus-ring rounded-lg" aria-label="TradeEdge Lab home">
+        <span class="grid h-9 w-9 place-items-center rounded-xl border border-mint/40 bg-mint/10 text-mint">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" aria-hidden="true"><path d="M4 17.5 9 12l3.4 3.4L20 7.5M14.5 7.5H20v5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <span><span class="block text-sm font-extrabold tracking-tight text-white">TradeEdge <span class="text-mint">Lab</span></span><span class="block text-[10px] tracking-[.13em] text-slate-500">RISK • SIMULATE • LEARN</span></span>
+      </a>
+      <nav class="hidden items-center gap-6 text-xs font-semibold text-slate-400 md:flex" aria-label="Main navigation">
+        <a class="hover:text-mint" href="#sizing">Position sizing</a>
+        <a class="hover:text-mint" href="#drawdown">Drawdown meter</a>
+        <a class="hover:text-mint" href="#simulator">Strategy simulator</a>
+      </nav>
+      <span class="pill flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full bg-mint"></span> Free · Local-only</span>
+    </div>
+  </header>
+
+  <main id="top" class="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:px-8">
+    <section class="mb-9 grid gap-8 lg:grid-cols-[1.15fr_.85fr] lg:items-end">
+      <div>
+        <div class="mb-4 flex flex-wrap items-center gap-2"><span class="eyebrow">The risk desk</span><span class="pill">No account required</span><span class="pill">No external data feeds</span></div>
+        <h1 class="max-w-3xl text-4xl font-black leading-[1.06] tracking-[-.055em] text-white sm:text-5xl lg:text-6xl">Make risk visible.<br><span class="text-mint">Measure every move.</span></h1>
+        <p class="mt-5 max-w-2xl text-sm leading-7 text-slate-400 sm:text-base">A practical workspace for position sizing, drawdown awareness and probability-based strategy experiments. Change the assumptions, inspect the maths and learn how risk compounds.</p>
+        <div class="mt-6 flex flex-wrap gap-3"><a href="#sizing" class="btn-primary inline-flex items-center gap-2">Open risk calculator <span aria-hidden="true">↘</span></a><a href="#simulator" class="btn-secondary inline-flex items-center gap-2">Explore simulator <span aria-hidden="true">↗</span></a></div>
+      </div>
+      <div class="panel rounded-2xl p-5 shadow-glow sm:p-6">
+        <div class="flex items-center justify-between"><span class="eyebrow">Workspace status</span><span class="pill">Browser session</span></div>
+        <div class="mt-5 grid grid-cols-2 gap-3">
+          <div class="metric"><div class="text-[11px] font-semibold text-slate-500">Data storage</div><div class="mt-2 text-lg font-bold text-white">None</div><div class="mt-1 text-[11px] text-slate-500">No account or backend</div></div>
+          <div class="metric"><div class="text-[11px] font-semibold text-slate-500">Execution</div><div class="mt-2 text-lg font-bold text-white">Disabled</div><div class="mt-1 text-[11px] text-slate-500">Calculations only</div></div>
+        </div>
+        <p class="mt-4 text-xs leading-5 text-slate-500">All calculations run in this browser tab. Your inputs are not uploaded or stored by this app.</p>
+      </div>
+    </section>
+
+    <section id="sizing" class="scroll-mt-24 mb-7">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><div class="eyebrow">01 / Position sizing</div><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-white">Multi-market risk calculator</h2><p class="mt-1 text-sm text-slate-500">Translate a planned stop distance into a size that fits your chosen cash-risk limit.</p></div><span class="pill">Live calculation</span></div>
+      <div class="grid gap-4 xl:grid-cols-[1.06fr_.94fr]">
+        <div class="panel rounded-2xl p-4 sm:p-6">
+          <div class="mb-5 flex flex-wrap gap-2" role="group" aria-label="Market mode">
+            <button class="tab" type="button" data-mode="forex" aria-pressed="true">Forex</button>
+            <button class="tab" type="button" data-mode="units" aria-pressed="false">Crypto / Stocks</button>
+            <button class="tab" type="button" data-mode="contracts" aria-pressed="false">Indices / Gold</button>
+          </div>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div><label class="field-label" for="currency">Display currency</label><select id="currency" class="field"><option value="USD">$ USD</option><option value="NGN">₦ NGN</option><option value="EUR">€ EUR</option><option value="GBP">£ GBP</option></select></div>
+            <div><label class="field-label" for="accountBalance">Account balance</label><input id="accountBalance" class="field" type="number" min="0" step="any" value="10000" inputmode="decimal"></div>
+            <div><label class="field-label" for="riskPct">Risk per trade (%)</label><input id="riskPct" class="field" type="number" min="0.01" max="50" step="0.01" value="1" inputmode="decimal"></div>
+            <div><label class="field-label" for="direction">Trade direction</label><select id="direction" class="field"><option value="long">Long / Buy</option><option value="short">Short / Sell</option></select></div>
+            <div><label class="field-label" for="entryPrice">Entry price</label><input id="entryPrice" class="field" type="number" step="any" value="1.085" inputmode="decimal"></div>
+            <div><label class="field-label" for="stopPrice">Stop-loss price</label><input id="stopPrice" class="field" type="number" step="any" value="1.08" inputmode="decimal"></div>
+            <div><label class="field-label" for="targetPrice">Take-profit price</label><input id="targetPrice" class="field" type="number" step="any" value="1.0975" inputmode="decimal"></div>
+            <div id="lotTypeWrap"><label class="field-label" for="lotType">Forex lot denomination</label><select id="lotType" class="field"><option value="100000">Standard · 100,000 units</option><option value="10000">Mini · 10,000 units</option><option value="1000">Micro · 1,000 units</option></select></div>
+            <div id="multiplierWrap" class="hidden sm:col-span-2"><label class="field-label" for="valuePerMove">Cash value per 1.00 price move, per unit / contract</label><input id="valuePerMove" class="field" type="number" min="0.000001" step="any" value="1" inputmode="decimal"><p class="mt-1 text-[11px] leading-5 text-slate-500">Set this to the instrument's contract multiplier. For crypto and shares, 1 is typically one unit of quote currency per 1.00 price move.</p></div>
+          </div>
+          <div id="calcNotice" class="mt-4 rounded-xl border border-line bg-ink/50 px-3 py-2.5 text-xs leading-5 text-slate-400" aria-live="polite">Forex sizing assumes the account currency matches the pair's quote currency. No exchange-rate conversion is fetched.</div>
+        </div>
+        <div class="panel rounded-2xl p-4 sm:p-6">
+          <div class="flex items-center justify-between"><div><div class="eyebrow">Calculated exposure</div><h3 class="mt-1 text-lg font-bold text-white">Your position snapshot</h3></div><span id="calcState" class="pill">Ready</span></div>
+          <div class="mt-5 grid grid-cols-2 gap-3">
+            <div class="metric col-span-2 sm:col-span-1"><div class="text-[11px] font-semibold text-slate-500">Exact cash risked</div><div id="cashRisk" class="metric-value mt-2 text-mint">$100.00</div><div id="riskPercentLabel" class="mt-1 text-[11px] text-slate-500">1.00% of balance</div></div>
+            <div class="metric col-span-2 sm:col-span-1"><div class="text-[11px] font-semibold text-slate-500">Safe position size</div><div id="positionSize" class="metric-value mt-2 text-white">0.20 lots</div><div id="positionDetail" class="mt-1 text-[11px] text-slate-500">20,000 base units</div></div>
+            <div class="metric"><div class="text-[11px] font-semibold text-slate-500">Potential profit</div><div id="potentialProfit" class="metric-value mt-2 text-sky">$250.00</div><div class="mt-1 text-[11px] text-slate-500">At the selected target</div></div>
+            <div class="metric"><div class="text-[11px] font-semibold text-slate-500">Risk : reward</div><div id="rrRatio" class="metric-value mt-2 text-white">1 : 2.5</div><div class="mt-1 text-[11px] text-slate-500">Planned price distance</div></div>
+          </div>
+          <div class="mt-4 rounded-xl border border-line bg-ink/45 p-3"><div class="flex items-center justify-between text-xs"><span class="text-slate-400">Maximum risk budget</span><strong id="riskBudget" class="text-white">$100.00</strong></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800"><div id="riskBar" class="h-full rounded-full bg-mint" style="width:100%"></div></div><p id="roundingNote" class="mt-2 text-[11px] leading-5 text-slate-500">Position size is rounded down to avoid exceeding the stated risk budget.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="drawdown" class="scroll-mt-24 mb-7">
+      <div class="mb-4"><div class="eyebrow">02 / Prop-firm limits</div><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-white">Drawdown survival meter</h2><p class="mt-1 text-sm text-slate-500">A simplified consecutive-loss stress test using the current risk percentage.</p></div>
+      <div class="panel rounded-2xl p-4 sm:p-6">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><div class="text-xs font-semibold text-slate-500">Risk classification</div><div class="mt-2 flex flex-wrap items-center gap-3"><span id="riskBadge" class="rounded-full border border-mint/30 bg-mint/10 px-3 py-1.5 text-sm font-bold text-mint">Conservative</span><span id="riskBadgeText" class="text-xs text-slate-500">Based on a simple risk-per-trade heuristic.</span></div></div><div class="rounded-xl border border-line bg-ink/50 px-4 py-3 sm:min-w-52"><div class="text-[11px] text-slate-500">Current risk per trade</div><div id="drawdownRiskPct" class="mt-1 text-2xl font-extrabold text-white">1.00%</div></div></div>
+        <div class="mt-5 grid gap-3 sm:grid-cols-2">
+          <div class="metric"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-300">Daily loss limit</span><span class="pill">5% threshold</span></div><div class="mt-4 flex items-end justify-between gap-3"><div><div id="dailyCount" class="text-4xl font-black tracking-tight text-white">6</div><div class="mt-1 text-xs text-slate-500">consecutive losses to breach</div></div><div class="text-right"><div id="dailyLossAtBreach" class="text-lg font-bold text-rose-300">5.85%</div><div class="text-[11px] text-slate-500">estimated total loss</div></div></div><div class="mt-4 h-2 rounded-full bg-slate-800"><div id="dailyMeter" class="h-full rounded-full bg-amber-300" style="width:58.5%"></div></div></div>
+          <div class="metric"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-300">Maximum account drawdown</span><span class="pill">10% threshold</span></div><div class="mt-4 flex items-end justify-between gap-3"><div><div id="maxCount" class="text-4xl font-black tracking-tight text-white">11</div><div class="mt-1 text-xs text-slate-500">consecutive losses to breach</div></div><div class="text-right"><div id="maxLossAtBreach" class="text-lg font-bold text-rose-300">10.47%</div><div class="text-[11px] text-slate-500">estimated total loss</div></div></div><div class="mt-4 h-2 rounded-full bg-slate-800"><div id="maxMeter" class="h-full rounded-full bg-rose-300" style="width:52.35%"></div></div></div>
+        </div>
+        <p class="mt-4 text-[11px] leading-5 text-slate-500">Model assumptions: each loss risks the same percentage of then-current equity; limits are measured from the balance at the start of this calculation; no fees, slippage, floating P/L, daily reset rules or firm-specific exceptions are included. Actual rule sets differ.</p>
+      </div>
+    </section>
+
+    <section id="simulator" class="scroll-mt-24">
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><div class="eyebrow">03 / Probability lab</div><h2 class="mt-1 text-2xl font-extrabold tracking-tight text-white">Monte Carlo strategy simulator</h2><p class="mt-1 text-sm text-slate-500">Generate one randomized sequence and inspect how a simple edge compounds over time.</p></div><span class="pill">Interactive canvas chart</span></div>
+      <div class="panel rounded-2xl p-4 sm:p-6">
+        <div class="grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
+          <div><label class="field-label" for="winRate">Win rate (%)</label><input id="winRate" class="field" type="number" min="0" max="100" step="1" value="45" inputmode="decimal"></div>
+          <div><label class="field-label" for="rewardRisk">Reward-to-risk multiple (R)</label><input id="rewardRisk" class="field" type="number" min="0.01" max="50" step="0.1" value="2.5" inputmode="decimal"></div>
+          <div><label class="field-label" for="tradeCount">Simulated trades</label><input id="tradeCount" class="field" type="number" min="10" max="5000" step="10" value="100" inputmode="numeric"></div>
+          <button id="runSimulation" class="btn-primary min-h-[44px]" type="button">Run 100-Trade Simulation</button>
+        </div>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-2 text-xs"><div class="flex flex-wrap items-center gap-4 text-slate-400"><span class="inline-flex items-center gap-2"><span class="h-0.5 w-5 bg-mint"></span>Simulated equity</span><span class="inline-flex items-center gap-2"><span class="h-0.5 w-5 border-t border-dashed border-slate-500"></span>Starting balance</span></div><span id="simulationMeta" class="text-slate-500">100 trades · Fixed fractional risk</span></div>
+        <div class="relative mt-3 overflow-hidden rounded-xl border border-line bg-[#081625] p-2 sm:p-3"><canvas id="equityChart" width="1200" height="420" role="img" aria-label="Simulated equity curve chart with starting balance reference line">Your browser does not support the chart canvas.</canvas><div id="chartTooltip" class="pointer-events-none absolute hidden rounded-lg border border-line bg-[#07111f]/95 px-3 py-2 text-xs shadow-xl"><div id="tooltipTrade" class="font-bold text-white"></div><div id="tooltipEquity" class="mt-1 text-mint"></div></div></div>
+        <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Starting balance</div><div id="simStart" class="mt-2 text-lg font-extrabold text-white">$10,000</div></div>
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Ending balance</div><div id="simEnd" class="mt-2 text-lg font-extrabold text-mint">$10,000</div></div>
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Net return</div><div id="simReturn" class="mt-2 text-lg font-extrabold text-white">0.00%</div></div>
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Max drawdown</div><div id="simDrawdown" class="mt-2 text-lg font-extrabold text-rose-300">0.00%</div></div>
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Expected value / trade</div><div id="simEV" class="mt-2 text-lg font-extrabold text-sky">$0.00</div><div id="simEVR" class="mt-1 text-[10px] text-slate-500">0.000R</div></div>
+          <div class="metric"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Longest losing streak</div><div id="simStreak" class="mt-2 text-lg font-extrabold text-white">0 trades</div></div>
+        </div>
+        <div class="mt-4 flex flex-col gap-3 rounded-xl border border-line bg-ink/45 p-4 sm:flex-row sm:items-center sm:justify-between"><div><div class="text-sm font-bold text-white">Share this simulation</div><p class="mt-1 text-xs leading-5 text-slate-500">Copy a compact scorecard of the current simulated run. It describes a model, not a verified trading record.</p></div><button id="copyScorecard" class="btn-secondary min-h-[42px] whitespace-nowrap" type="button">Copy Strategy Scorecard</button></div>
+        <p id="copyStatus" class="mt-2 min-h-4 text-right text-[11px] text-mint" role="status" aria-live="polite"></p>
+        <p class="mt-3 text-[11px] leading-5 text-slate-500">Simulation assumptions: each trade risks the selected percentage of current equity; wins earn the selected R multiple and losses lose 1R. Outcomes are independently randomized. The expected value is theoretical, based on the inputs and initial cash-risk amount; it is not a forecast. No fees, slippage, gaps or execution constraints are modeled.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-line bg-[#060f1b]/90">
+    <div class="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-7 text-xs text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+      <div><div class="font-bold tracking-wide text-slate-300">TradeEdge Lab</div><div class="mt-1">Free educational tools · No accounts · No paywalls · No trade execution</div></div>
+      <p class="max-w-3xl leading-5 md:text-right">Educational risk-management &amp; mathematical simulation tool only. Not financial advice, brokerage services, or automated trade execution.</p>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const state = { mode: 'forex', points: [], currency: 'USD', lastStats: null };
+      const currencySymbols = { USD: '$', NGN: '₦', EUR: '€', GBP: '£' };
+      const fmtNumber = (value, digits = 2) => Number.isFinite(value) ? value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits }) : '—';
+      const money = (value, digits = 2) => `${currencySymbols[$('currency').value] || '$'}${fmtNumber(value, digits)}`;
+      const readNum = (id) => Number($(id).value);
+      const validPositive = (n) => Number.isFinite(n) && n > 0;
+      const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll('[data-mode]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode)));
+        $('lotTypeWrap').classList.toggle('hidden', mode !== 'forex');
+        $('multiplierWrap').classList.toggle('hidden', mode === 'forex');
+        $('entryPrice').value = mode === 'forex' ? '1.085' : mode === 'units' ? '100' : '2000';
+        $('stopPrice').value = mode === 'forex' ? '1.08' : mode === 'units' ? '95' : '1990';
+        $('targetPrice').value = mode === 'forex' ? '1.0975' : mode === 'units' ? '112.5' : '2025';
+        $('calcNotice').textContent = mode === 'forex'
+          ? 'Forex sizing assumes the account currency matches the pair\'s quote currency. No exchange-rate conversion is fetched.'
+          : mode === 'units'
+            ? 'Units / shares use the value multiplier below. Currency selection changes the display symbol only; no exchange-rate conversion is fetched.'
+            : 'Indices / Gold require the instrument\'s cash value per 1.00 price move for one contract. Confirm the multiplier in the instrument specification.';
+        updateCalculator();
+      }
+
+      function updateCalculator() {
+        const balance = readNum('accountBalance');
+        const riskPct = readNum('riskPct');
+        const entry = readNum('entryPrice');
+        const stop = readNum('stopPrice');
+        const target = readNum('targetPrice');
+        const direction = $('direction').value;
+        const distance = Math.abs(entry - stop);
+        const rewardDistance = Math.abs(target - entry);
+        const budget = balance * riskPct / 100;
+        const multiplier = state.mode === 'forex' ? 1 : readNum('valuePerMove');
+        const directionValid = direction === 'long' ? (stop < entry && target > entry) : (stop > entry && target < entry);
+        const valid = validPositive(balance) && Number.isFinite(riskPct) && riskPct > 0 && riskPct <= 50 && Number.isFinite(entry) && Number.isFinite(stop) && Number.isFinite(target) && distance > 0 && validPositive(multiplier) && directionValid;
+        if (!valid) {
+          $('calcState').textContent = 'Check inputs';
+          $('cashRisk').textContent = '—'; $('positionSize').textContent = '—'; $('positionDetail').textContent = 'Enter valid prices and risk';
+          $('potentialProfit').textContent = '—'; $('rrRatio').textContent = '—'; $('riskBudget').textContent = validPositive(budget) ? money(budget) : '—';
+          $('riskPercentLabel').textContent = 'Check balance, risk and trade direction'; $('riskBar').style.width = '0%';
+          if (directionValid === false && distance > 0) $('calcNotice').textContent = 'Trade direction does not match the stop-loss and take-profit positions. For a long, stop < entry < target; for a short, target < entry < stop.';
+          return;
+        }
+        let rawUnits = budget / (distance * multiplier);
+        let units, sizeText, detailText, roundedRisk;
+        if (state.mode === 'forex') {
+          const lotUnits = Number($('lotType').value);
+          const rawLots = rawUnits / lotUnits;
+          const lots = Math.floor(rawLots * 100 + 1e-9) / 100;
+          units = lots * lotUnits;
+          roundedRisk = units * distance * multiplier;
+          sizeText = `${fmtNumber(lots, 2)} lots`;
+          detailText = `${fmtNumber(units, 0)} base units · ${fmtNumber(lotUnits, 0)} units / lot`;
+        } else {
+          const step = state.mode === 'units' ? 0.000001 : 0.01;
+          units = Math.floor(rawUnits / step + 1e-9) * step;
+          roundedRisk = units * distance * multiplier;
+          sizeText = `${fmtNumber(units, state.mode === 'units' ? 6 : 2)} ${state.mode === 'units' ? 'units / shares' : 'contracts'}`;
+          detailText = `Multiplier: ${fmtNumber(multiplier, 4)} per 1.00 move`;
+        }
+        const profit = units * rewardDistance * multiplier;
+        const rr = rewardDistance / distance;
+        $('calcState').textContent = units > 0 ? 'Calculated' : 'Below minimum size';
+        $('cashRisk').textContent = money(roundedRisk);
+        $('riskPercentLabel').textContent = `${fmtNumber(roundedRisk / balance * 100, 3)}% of balance · budget ${money(budget)}`;
+        $('positionSize').textContent = sizeText;
+        $('positionDetail').textContent = detailText;
+        $('potentialProfit').textContent = money(profit);
+        $('rrRatio').textContent = `1 : ${fmtNumber(rr, 2)}`;
+        $('riskBudget').textContent = money(budget);
+        $('riskBar').style.width = `${clamp(roundedRisk / budget * 100, 0, 100)}%`;
+        $('roundingNote').textContent = units > 0
+          ? `Rounded down. Estimated risk used: ${money(roundedRisk)} of ${money(budget)} allowed.`
+          : 'Calculated size is below the minimum increment. Increase the risk budget or use a smaller position increment.';
+        $('calcNotice').textContent = state.mode === 'forex'
+          ? 'Forex sizing assumes the account currency matches the pair\'s quote currency. No exchange-rate conversion is fetched.'
+          : state.mode === 'units'
+            ? 'Units / shares use the entered multiplier. Currency selection changes the display symbol only; no exchange-rate conversion is fetched.'
+            : 'Contract sizing uses your entered cash-value multiplier. Verify the correct contract specification before interpreting the result.';
+      }
+
+      function lossCountToBreach(riskPct, limitPct) {
+        const r = riskPct / 100;
+        if (!validPositive(r) || r >= 1) return { count: 1, loss: 100 };
+        const n = Math.floor(Math.log(1 - limitPct / 100) / Math.log(1 - r)) + 1;
+        return { count: n, loss: (1 - Math.pow(1 - r, n)) * 100 };
+      }
+
+      function updateDrawdown() {
+        const risk = readNum('riskPct');
+        $('drawdownRiskPct').textContent = `${fmtNumber(risk, 2)}%`;
+        if (!Number.isFinite(risk) || risk <= 0 || risk > 50) {
+          $('dailyCount').textContent = '—'; $('maxCount').textContent = '—';
+          $('dailyLossAtBreach').textContent = '—'; $('maxLossAtBreach').textContent = '—';
+          $('riskBadge').textContent = 'Check risk'; $('riskBadge').className = 'rounded-full border border-rose-400/30 bg-rose-400/10 px-3 py-1.5 text-sm font-bold text-rose-300';
+          $('riskBadgeText').textContent = 'Enter a risk value greater than 0% and no more than 50%.';
+          return;
+        }
+        const daily = lossCountToBreach(risk, 5);
+        const max = lossCountToBreach(risk, 10);
+        $('dailyCount').textContent = daily.count; $('maxCount').textContent = max.count;
+        $('dailyLossAtBreach').textContent = `${fmtNumber(daily.loss, 2)}%`;
+        $('maxLossAtBreach').textContent = `${fmtNumber(max.loss, 2)}%`;
+        $('dailyMeter').style.width = `${clamp(daily.loss / 10 * 100, 0, 100)}%`;
+        $('maxMeter').style.width = `${clamp(max.loss / 20 * 100, 0, 100)}%`;
+        let label, klass, note;
+        if (risk <= 1) { label = 'Conservative'; klass = 'rounded-full border border-mint/30 bg-mint/10 px-3 py-1.5 text-sm font-bold text-mint'; note = 'A lower per-trade risk setting by this simple heuristic.'; }
+        else if (risk <= 2) { label = 'Moderate'; klass = 'rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1.5 text-sm font-bold text-amber-200'; note = 'A middle-band risk setting; losing streaks still compound.'; }
+        else { label = 'Over-Leveraged'; klass = 'rounded-full border border-rose-400/30 bg-rose-400/10 px-3 py-1.5 text-sm font-bold text-rose-300'; note = 'A high per-trade risk setting by this simple heuristic.'; }
+        $('riskBadge').textContent = label; $('riskBadge').className = klass; $('riskBadgeText').textContent = note;
+      }
+
+      function simulate() {
+        const start = readNum('accountBalance');
+        const riskPct = readNum('riskPct');
+        const winRate = readNum('winRate');
+        const rr = readNum('rewardRisk');
+        const count = Math.floor(readNum('tradeCount'));
+        if (!validPositive(start) || !Number.isFinite(riskPct) || riskPct <= 0 || riskPct > 50 || !Number.isFinite(winRate) || winRate < 0 || winRate > 100 || !validPositive(rr) || rr > 50 || !Number.isFinite(count) || count < 10 || count > 5000) {
+          $('simulationMeta').textContent = 'Check inputs · Valid range: 10–5,000 trades, 0–100% win rate, 0.01–50R.';
+          return;
+        }
+        let equity = start, peak = start, maxDD = 0, currentLoss = 0, longestLoss = 0, wins = 0;
+        const points = [start];
+        const risk = riskPct / 100;
+        for (let i = 0; i < count; i++) {
+          const won = Math.random() < winRate / 100;
+          if (won) { equity *= (1 + risk * rr); wins++; currentLoss = 0; }
+          else { equity *= (1 - risk); currentLoss++; longestLoss = Math.max(longestLoss, currentLoss); }
+          peak = Math.max(peak, equity);
+          maxDD = Math.max(maxDD, (peak - equity) / peak * 100);
+          points.push(equity);
+        }
+        const net = (equity / start - 1) * 100;
+        const evR = (winRate / 100 * rr) - (1 - winRate / 100);
+        const evCash = start * risk * evR;
+        const stats = { start, end: equity, net, maxDD, evR, evCash, longestLoss, wins, count, winRate, rr, riskPct };
+        state.points = points; state.lastStats = stats;
+        $('simulationMeta').textContent = `${count.toLocaleString()} trades · ${wins} wins · ${count - wins} losses · ${fmtNumber(winRate, 1)}% input win rate`;
+        $('simStart').textContent = money(start, 0); $('simEnd').textContent = money(equity, 0);
+        $('simReturn').textContent = `${net >= 0 ? '+' : ''}${fmtNumber(net, 2)}%`;
+        $('simReturn').className = `mt-2 text-lg font-extrabold ${net >= 0 ? 'text-mint' : 'text-rose-300'}`;
+        $('simDrawdown').textContent = `${fmtNumber(maxDD, 2)}%`;
+        $('simEV').textContent = `${evCash >= 0 ? '+' : ''}${money(evCash)}`; $('simEVR').textContent = `${evR >= 0 ? '+' : ''}${fmtNumber(evR, 3)}R per trade`;
+        $('simStreak').textContent = `${longestLoss} ${longestLoss === 1 ? 'trade' : 'trades'}`;
+        drawChart();
+      }
+
+      const canvas = $('equityChart');
+      const ctx = canvas.getContext('2d');
+      let chartBounds = null;
+      function drawChart() {
+        if (!state.points.length) return;
+        const rect = canvas.getBoundingClientRect();
+        const ratio = Math.max(1, window.devicePixelRatio || 1);
+        canvas.width = Math.round(rect.width * ratio);
+        canvas.height = Math.round(rect.height * ratio);
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const w = rect.width, h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 58, r: 16, t: 18, b: 30 };
+        const plotW = w - pad.l - pad.r, plotH = h - pad.t - pad.b;
+        const values = state.points;
+        const minRaw = Math.min(...values), maxRaw = Math.max(...values);
+        const range = Math.max(maxRaw - minRaw, Math.abs(maxRaw) * .015, 1);
+        const min = minRaw - range * .12, max = maxRaw + range * .12;
+        const xAt = i => pad.l + (i / (values.length - 1)) * plotW;
+        const yAt = v => pad.t + (1 - (v - min) / (max - min)) * plotH;
+        ctx.font = '10px ui-sans-serif, system-ui';
+        ctx.fillStyle = '#7188a1'; ctx.strokeStyle = '#20344c'; ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = pad.t + (plotH / 4) * i;
+          ctx.beginPath(); ctx.setLineDash([3, 5]); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke(); ctx.setLineDash([]);
+          const v = max - ((max - min) / 4) * i;
+          ctx.textAlign = 'right'; ctx.fillText(fmtAxis(v), pad.l - 8, y + 3);
+        }
+        const startY = yAt(values[0]);
+        ctx.strokeStyle = '#70849b'; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(pad.l, startY); ctx.lineTo(w - pad.r, startY); ctx.stroke(); ctx.setLineDash([]);
+        ctx.textAlign = 'left'; ctx.fillStyle = '#70849b'; ctx.fillText('START', pad.l + 6, Math.max(12, startY - 7));
+        const gradient = ctx.createLinearGradient(0, pad.t, 0, h - pad.b);
+        gradient.addColorStop(0, 'rgba(105,227,189,.22)'); gradient.addColorStop(1, 'rgba(105,227,189,0)');
+        ctx.beginPath(); values.forEach((v, i) => { const x = xAt(i), y = yAt(v); if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+        ctx.lineTo(xAt(values.length - 1), h - pad.b); ctx.lineTo(xAt(0), h - pad.b); ctx.closePath(); ctx.fillStyle = gradient; ctx.fill();
+        ctx.beginPath(); values.forEach((v, i) => { const x = xAt(i), y = yAt(v); if (i === 0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+        ctx.strokeStyle = '#69e3bd'; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+        const lastX = xAt(values.length - 1), lastY = yAt(values[values.length - 1]);
+        ctx.beginPath(); ctx.arc(lastX, lastY, 4, 0, Math.PI * 2); ctx.fillStyle = '#69e3bd'; ctx.fill(); ctx.strokeStyle = '#09221e'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#7188a1'; ctx.fillText('Trade 0', pad.l, h - 8); ctx.textAlign = 'right'; ctx.fillText(`Trade ${values.length - 1}`, w - pad.r, h - 8);
+        chartBounds = { pad, plotW, plotH, min, max, xAt, yAt, values, width: w };
+      }
+      function fmtAxis(n) {
+        const symbol = currencySymbols[$('currency').value] || '$';
+        const abs = Math.abs(n);
+        if (abs >= 1e6) return `${symbol}${(n / 1e6).toFixed(1)}m`;
+        if (abs >= 1e4) return `${symbol}${(n / 1e3).toFixed(1)}k`;
+        return `${symbol}${n.toFixed(0)}`;
+      }
+      function showChartTip(event) {
+        if (!chartBounds) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const { pad, plotW, values, width } = chartBounds;
+        const idx = clamp(Math.round((x - pad.l) / plotW * (values.length - 1)), 0, values.length - 1);
+        const tip = $('chartTooltip');
+        $('tooltipTrade').textContent = idx === 0 ? 'Starting balance' : `After trade ${idx}`;
+        $('tooltipEquity').textContent = money(values[idx]);
+        tip.style.left = `${clamp(x + 12, 8, width - 150)}px`;
+        tip.style.top = `${Math.max(8, event.clientY - rect.top - 58)}px`;
+        tip.classList.remove('hidden');
+      }
+
+      async function copyScorecard() {
+        const s = state.lastStats;
+        if (!s) return;
+        const text = [
+          'TRADEEDGE LAB — STRATEGY SCORECARD',
+          `Win rate input: ${fmtNumber(s.winRate, 1)}%`,
+          `Reward-to-risk: 1 : ${fmtNumber(s.rr, 2)}`,
+          `Trades simulated: ${s.count}`,
+          `Max drawdown: ${fmtNumber(s.maxDD, 2)}%`,
+          `Ending return: ${s.net >= 0 ? '+' : ''}${fmtNumber(s.net, 2)}%`,
+          `Ending balance: ${money(s.end)}`,
+          `Longest losing streak: ${s.longestLoss} trades`,
+          '',
+          'Educational simulation only — not a verified track record or financial advice.',
+          'https://github.io'
+        ].join('\n');
+        try {
+          if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+          else {
+            const helper = document.createElement('textarea'); helper.value = text; helper.style.position = 'fixed'; helper.style.opacity = '0'; document.body.appendChild(helper); helper.select();
+            const copied = document.execCommand('copy'); helper.remove(); if (!copied) throw new Error('Clipboard unavailable');
+          }
+          $('copyStatus').textContent = 'Scorecard copied. It reflects the current randomized simulation.';
+        } catch (err) { $('copyStatus').textContent = 'Clipboard access was blocked by this browser. Try the page over HTTPS and copy again.'; }
+      }
+
+      document.querySelectorAll('[data-mode]').forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+      ['currency','accountBalance','riskPct','direction','entryPrice','stopPrice','targetPrice','lotType','valuePerMove'].forEach(id => $(id).addEventListener('input', () => { updateCalculator(); updateDrawdown(); if (state.lastStats) $('simulationMeta').textContent = 'Inputs changed · Run the simulation again to refresh its results.'; }));
+      ['winRate','rewardRisk','tradeCount'].forEach(id => $(id).addEventListener('input', () => { $('simulationMeta').textContent = 'Simulation inputs changed · Run again to refresh results.'; }));
+      $('runSimulation').addEventListener('click', simulate);
+      $('copyScorecard').addEventListener('click', copyScorecard);
+      canvas.addEventListener('pointermove', showChartTip);
+      canvas.addEventListener('pointerleave', () => $('chartTooltip').classList.add('hidden'));
+      window.addEventListener('resize', () => { if (state.points.length) drawChart(); });
+
+      setMode('forex'); updateCalculator(); updateDrawdown(); simulate();
+    })();
+  </script>
+</body>
+</html>
